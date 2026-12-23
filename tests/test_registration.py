@@ -34,7 +34,7 @@ class RegistrationTests(unittest.TestCase):
         self.local = self.project / "Wrong-Chat-Local"
         self.script = self.local / "register.py"
         for folder, names in (
-            (self.ext, ("manifest.json", "background.js", "guard.js")),
+            (self.ext, ("manifest.json", "background.js", "guard.js", "release.json")),
             (self.local, ("host.py", "prompt.json", "register.py")),
         ):
             folder.mkdir(mode=0o700)
@@ -112,7 +112,8 @@ class RegistrationTests(unittest.TestCase):
         manifest = self.ext / "manifest.json"
         original = json.loads(manifest.read_bytes())
         for change in ({"key": "placeholder"}, {"version": "0.0.0"},
-                       {"permissions": ["nativeMessaging", "tabs"]}, {"permissions": []}):
+                       {"permissions": ["nativeMessaging", "tabs"]}, {"permissions": []},
+                       {"host_permissions": ["<all_urls>"]}):
             with self.subTest(change=change):
                 manifest.write_bytes(json.dumps({**original, **change}).encode())
                 self.invoke("--register", ok=False)

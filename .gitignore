@@ -27,3 +27,11 @@
 !/tests/layout/run.sh
 !/tests/layout/check.cjs
 !/tests/layout/layout.html
+!/Wrong-Chat/release.json
+!/tools/
+!/tools/prepare_release.py
+!/tests/test_release.py
+!/tests/reload/
+!/tests/reload/README.md
+!/tests/reload/run.sh
+!/tests/reload/check.cjs

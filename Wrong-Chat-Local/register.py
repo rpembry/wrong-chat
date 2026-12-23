@@ -60,15 +60,17 @@ if args == ["--register"]:
                 raise SystemExit("Check ownership and permissions on " + str(obj))
     if set(f.name for f in ext.iterdir()) != {
         "manifest.json",
+        "release.json",
         "guard.js",
         "background.js",
     }:
         raise SystemExit("Unexpected extension directory.")
     info = json.loads((ext / "manifest.json").read_text())
     if (
-        info.get("version") != "0.3.0"
+        info.get("version") != json.loads((ext / "release.json").read_text()).get("version")
         or "key" in info
-        or info.get("permissions") != ["nativeMessaging"]
+        or info.get("permissions") != ["nativeMessaging", "scripting"]
+        or info.get("host_permissions") != ["https://messages.google.com/*"]
     ):
         raise SystemExit("Unexpected extension manifest.")
     if (

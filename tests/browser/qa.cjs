@@ -96,8 +96,8 @@ async function test(name, fn, url = app) {
 
 async function run() {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['nativeMessaging']);
-  assert.deepEqual(manifest.host_permissions ?? [], []);
+  assert.deepEqual(manifest.permissions, ['nativeMessaging','scripting']);
+  assert.deepEqual(manifest.host_permissions, ['https://messages.google.com/*']);
   assert.deepEqual(manifest.optional_permissions ?? [], []);
   assert.deepEqual(manifest.optional_host_permissions ?? [], []);
   assert.deepEqual(manifest.content_scripts.flatMap(s => s.matches), ['https://messages.google.com/web/*']);

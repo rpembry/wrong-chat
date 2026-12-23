@@ -2,7 +2,7 @@
 
 You paste something into Google Messages for web and press Enter before you notice whose name is at the top. Wrong Chat tries to catch that moment. It leaves the draft in the editor so you can check the text and the recipient.
 
-**Version 0.3.0 is an experimental Chrome extension.** It checks ordinary text in existing conversations. It has no phone component. Messages sent on a phone or through another app bypass it.
+**Version 0.4.0 is an experimental Chrome extension.** It checks ordinary text in existing conversations. It has no phone component. Messages sent on a phone or through another app bypass it.
 
 ## What happens when you send
 
@@ -20,10 +20,45 @@ The shield sits in the top toolbar. Select it for details, especially in a narro
 ## Try the rules
 
 1. Clone this repository into a directory you control. In Chrome, open `chrome://extensions/`, enable Developer mode and choose **Load unpacked**. Select only [Wrong-Chat](Wrong-Chat/).
-2. Save any work in your paired Messages tab, then reload that tab. Open an existing conversation with the conversation list visible. Look for **Wrong Chat · Text checks on**. If the shield is missing, assume nothing is protected.
+2. Save any work in your paired Messages tab, then reload that tab. Open an existing conversation with the conversation list visible. Look for **Wrong Chat 0.4.0 · Text checks on** (open the shield at narrow widths). If the shield is missing, assume nothing is protected.
 3. Leave **Local AI off** to use rules alone. The extension requests `nativeMessaging` for the optional helper. No helper is needed for the rules. Use the [offline tests](#verification) for send experiments. Never test with a real password or a private message.
 
 The extension compares the selected conversation link, URL, visible name, heading and composer. It checks a specific English Messages build in [guard.js](Wrong-Chat/guard.js). A different rollout or locale can trigger **Check unavailable**. Before updating the build marker, check the actual controls and run the regression tests. A matching marker by itself cannot prove compatibility.
+
+## Updating an unpacked copy
+
+Keep Developer mode on and keep the same installation directory. If upgrading from 0.2.0 or 0.3.0, save any drafts first, leave one paired conversation open with an empty editor, then click **Reload** once on Wrong Chat in `chrome://extensions/`. Chrome may request permission to communicate with native applications and access Messages. The new worker uses `scripting` and access to `https://messages.google.com/*` to check the existing conversation and arrange a safe refresh. The extension has no access to other sites.
+
+For later releases a **local deployment** triggers the update. There is no downloader, remote update service or check against GitHub. A ready conversation checks for a new [release marker](Wrong-Chat/release.json) about every ten seconds when idle. Background tabs can take longer. Update checks run independently of Enter and Send. The worker requires a higher three-part version, matching SHA-256 digests for both scripts and the manifest, and the same manifest settings apart from the version.
+
+The extension waits for one supported Messages tab, an empty editor, disabled Send and at least two seconds of quiet. An active editor, visible dialog, detected attachment, pending review or active analysis can delay it. It checks again after [reloading itself](https://developer.chrome.com/docs/extensions/reference/api/runtime#method-reload) before refreshing that same document. It never opens a new conversation. A short-lived handoff in the extension’s own IndexedDB holds only browser tab and document IDs, versions and a 30-second expiry. The new worker reads and deletes it. The conversation URL is compared in memory.
+
+Check the version under the shield after the refresh. A version appears in the ready message only after the page script and worker agree. Local AI returns to **off**. If Chrome blocks the update, the site changed or the versions disagree, save your draft first. Check the extension version and permissions, then refresh the tab manually when safe. Treat a missing or stale shield as unverified.
+
+### Preparing an update
+
+Work in a separate staging checkout. Increase the version in the manifest and keep the installation directory owner-controlled. From the staging root, with the [browser test prerequisites](tests/browser/README.md) available, run
+
+```sh
+python3 -IB tools/prepare_release.py --write
+bash tests/check.sh
+```
+
+Once the tests pass, deploy those exact two scripts and the manifest to the existing unpacked directory. Publish the marker **last**. For example, with `INSTALL` set to the absolute path of that directory, run
+
+```sh
+set -eu
+: "${INSTALL:?Set INSTALL to the existing Wrong-Chat directory}"
+for file in guard.js background.js manifest.json
+do
+    install -m 600 "Wrong-Chat/$file" "$INSTALL/$file"
+    cmp "Wrong-Chat/$file" "$INSTALL/$file"
+done
+python3 -IB tools/prepare_release.py --write "$INSTALL"
+python3 -IB tools/prepare_release.py --check "$INSTALL"
+```
+
+The marker detects incomplete copies. Anyone who can modify the extension can also replace its marker. Only install trusted builds. The marker controls automatic reloads and cannot prevent Chrome from reading changed files on a browser restart. Changes to permissions or manifest settings require manual review.
 
 ## Optional local group check on Linux
 
@@ -69,6 +104,6 @@ python3 -IB -m unittest discover -s tests
 bash tests/check.sh
 ```
 
-The 0.3.0 test run covered 230 browser cases, 144 toolbar states and 21 Python checks. The 72 review flows required a fresh click to increment the counter exactly once. These tests exercise the extension and synthetic controls. They cannot verify delivery to a phone.
+The 0.4.0 test run covered 230 browser cases, 144 toolbar states and 35 Python checks. The [reload test](tests/reload/README.md) also installs a synthetic patch in an isolated browser, verifies one refresh and tests both old and new blocking rules. The 72 review flows required a fresh click to increment the counter exactly once. These tests exercise the extension and synthetic controls. They cannot verify delivery to a phone.
 
 For a bug report, use a made-up example and include the browser version, extension version, shield status and input method. Keep real drafts, recipients, screenshots, pairing codes and credentials out of public issues.

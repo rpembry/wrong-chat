@@ -76,8 +76,76 @@
             group:!!link.querySelector('mws-group-avatar')};
   }
 
+  // Keep all update work off the input path. The release poll carries no text.
+  const POLL_MS=10000;
+  const QUIET_MS=2000;
+  const runtime=chrome.runtime;
+  const version=runtime.getManifest().version;
+  const resume=globalThis.__wcResume;
+  delete globalThis.__wcResume;
+  if(globalThis.__wcRunning)return;
+  globalThis.__wcRunning=true;
+  let touched=performance.now(), composing=false, pressing=false;
+  const touch=e=>{
+    touched=performance.now();
+    if(e.type==='compositionstart')composing=true;
+    if(e.type==='compositionend')composing=false;
+    if(e.type==='pointerdown')pressing=true;
+    if(e.type==='pointerup'||e.type==='pointercancel')pressing=false;
+  };
+  for(const type of ['input','beforeinput','compositionstart','compositionend','pointerdown',
+    'pointerup','pointercancel','keydown','paste','drop','focusin','focusout','popstate']){
+    window.addEventListener(type,touch,{capture:true,passive:true});
+  }
+  window.navigation?.addEventListener('navigate',touch);
+
+  function emptyEditor(e) {
+    if(e instanceof HTMLTextAreaElement)return e.value==='';
+    return e.textContent==='' && Array.from(e.children).every(c=>c.tagName==='BR');
+  }
+  function safeToRefresh(badge) {
+    if(document.readyState!=='complete'||composing||pressing||performance.now()-touched<QUIET_MS ||
+       !badge.isConnected || badge.dataset.state!=='ready' || document.querySelectorAll('#wc-guard').length!==1 ||
+       document.querySelector('dialog[open],[role=dialog]:not([aria-hidden=true]),[aria-modal=true]'))return false;
+    const s=inspect();
+    if(!s.field || !emptyEditor(s.field) || !s.send.matches(':disabled,[aria-disabled=true]') ||
+       all(s.box,EDIT).length!==1 || document.activeElement===badge ||
+       (document.hasFocus() && document.activeElement?.closest(EDIT+','+ROOT)))return false;
+    if(s.box.querySelector('img,video,audio,canvas,[aria-busy=true],[aria-pressed=true],'+
+      '[data-e2e-attachment],[data-e2e-reply],[data-e2e-edit-message],mws-attachment-preview,'+
+      'mws-reply-preview,mws-message-quote,[aria-label*="Remove attachment" i]'))return false;
+    if(all(document,'input[type=file]').some(e=>e.files?.length))return false;
+    return !all(document,EDIT+',input[type=search],[role=searchbox]').some(e=>
+      e!==s.field && visible(e) && (e.value || e.textContent));
+  }
+
+  // After Chrome has loaded the new extension, the old listeners may still be
+  // present. This temporary instance only waits for a safe navigation. It
+  // installs no second guard, and it never clears the editor or sends input.
+  if(resume){
+    let checking=false;
+    const timer=setInterval(async()=>{
+      if(checking)return;
+      if(location.href!==resume.url || !resume.old.isConnected || !runtime.id){
+        clearInterval(timer);return;
+      }
+      checking=true;
+      try{
+        if(!safeToRefresh(resume.old))return;
+        const ok=await runtime.sendMessage({type:'wc:refresh',version,url:resume.url});
+        if(ok!==true || location.href!==resume.url || !safeToRefresh(resume.old))return;
+        clearInterval(timer);
+        location.reload();
+      }catch{ /* A missed check never authorizes a navigation. */ }
+      finally{checking=false;}
+    },750);
+    window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+    return;
+  }
+
   const host=document.createElement('div');
   host.id='wc-guard';
+  host.dataset.version=version;
   const shadow=host.attachShadow({mode:'closed'});
   shadow.innerHTML=`
     <style>
@@ -179,9 +247,40 @@
     }
     return w;
   }
+  let verifying=false, verified=false;
+  async function verifyWorker(){
+    if(verifying || verified || !runtime.id)return;
+    verifying=true;
+    try {
+      const reply=await runtime.sendMessage({type:'wc:ready',version});
+      if(reply?.version===version && runtime.id && host.isConnected &&
+         host.dataset.state!=='unsupported'){
+        verified=true;host.dataset.verified=version;refresh();
+      }
+    }catch{ /* Retry on an idle tick. */ }
+    finally{verifying=false;}
+  }
+  function clearForUpdate(){
+    return verified && !active && !job && !reviewed && !ticket && !pendingPaste &&
+      !expectedEnable && !panel.open && safeToRefresh(host);
+  }
+  runtime.onMessage.addListener((message,sender,reply)=>{
+    if(sender.id!==runtime.id || sender.tab || message?.type!=='wc:preflight')return;
+    try{reply(message.url===location.href && clearForUpdate());}
+    catch{reply(false);}
+  });
+  const poll=setInterval(async()=>{
+    try {
+      if(!runtime.id){clearInterval(poll);return;}
+      if(!host.isConnected || host.dataset.state!=='ready')return;
+      if(!verified)await verifyWorker();
+      if(clearForUpdate())await runtime.sendMessage({type:'wc:poll',version});
+    } catch { /* A worker restart or interrupted copy can wait for the next tick. */ }
+  },POLL_MS);
   function updatePanel(mode,line,details='',canReview=false) {
     if(!document.body)return;
     const w=position();
+    if(!verified && mode!=='unsupported')void verifyWorker();
     if(host.dataset.state!==mode)host.dataset.state=mode;
     if(host.dataset.ai!==ai)host.dataset.ai=ai;
     const size=w<105?'tiny':w<270?'small':w<475?'mid':'wide';
@@ -336,7 +435,7 @@
     }
     ticket=null;
     if(isReviewed)updatePanel('reviewed','Reviewed · Send again when ready','',false,s.field);
-    else updatePanel('ready','Wrong Chat · Text checks on','',false,s.field);
+    else updatePanel('ready',verified?'Wrong Chat '+version+' · Text checks on':'Wrong Chat · Text checks on');
     return s;
   }
   function inspectRecords(changes) {
