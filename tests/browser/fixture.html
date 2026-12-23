@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Inert mock of the public release marker. No script request. -->
+<script type="application/json" src="https://www.gstatic.com/_/messagesweb/_/js/k=TEST_RELEASE_MARKER/m=mw_b"></script>
+<title>Test conversation · Wrong Chat lab</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#f5f6f2; color:#173b32; font:16px/1.4 system-ui,sans-serif }
+main { margin:16px auto; width:min(650px,94%); border-radius:18px; overflow:hidden; background:white; box-shadow:0 0 0 1px #d4dfda }
+#sidebar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 20px; background:#e1ebe5 }
+h2 { margin:10px 20px; font:600 23px system-ui }
+a { color:inherit }
+mws-message-compose { display:block; padding:12px 18px 20px }
+form { display:flex; align-items:center; gap:8px }
+textarea,[contenteditable] { font:inherit; background:#f7f8f4; border:1px solid #a8beb4; color:inherit; min-height:54px; border-radius:14px; padding:12px; min-width:0; flex:1;resize:none }
+button,input { font:inherit; border-radius:12px; border:none; padding:8px 11px; cursor:pointer }
+button#send { color:#fff; background:#076c53; padding:12px 18px; display:flex; gap:6px; align-items:center }
+aside { font:14px system-ui; margin:8px 20px; color:#51685f }
+#search { width:100px; background:white; cursor:text }
+#actions { display:flex; gap:8px; padding:10px 18px; align-items:center; border-top:1px solid #dbe0dd }
+output {font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<div id="sidebar">
+<mws-conversations-list><mws-conversation-list-item><a class="selected" aria-selected="true" id="selected" data-e2e-conversation href="/web/conversations/123"><span data-e2e-conversation-name id="contact">ContactA</span></a></mws-conversation-list-item></mws-conversations-list>
+<b>Offline lab</b>
+<input id="search" type="search" placeholder="Search">
+</div>
+<mw-conversation-header><div data-e2e-header-title><h2 id="recipient">ContactA</h2></div></mw-conversation-header>
+<mws-messages-list data-conversation-id="123"></mws-messages-list>
+<aside>No account or transport. Actions only increment a local counter.</aside>
+<mws-message-compose><form>
+<textarea rows="1" id="draft" data-e2e-message-input-box aria-label="Text message" placeholder="Use invented text"></textarea>
+<mws-message-send-button><button type="button" class="send-button" id="send" data-e2e-send-text-button aria-label="Send SMS"><span>Send</span><svg width="15" height="16" viewBox="0 0 15 16"><path fill="currentColor" d="M0 0 15 8 0 16 2 9 11 8 2 7Z"/></svg></button></mws-message-send-button>
+</form></mws-message-compose>
+<div id="actions"><button type="button" id="reset">Reset</button><output id="count">0 actions</output></div>
+</main>
+<script>
+window.sent=0;
+const get=id=>document.getElementById(id);
+function clearTest(){
+ const c=get('draft');
+ if(c.isContentEditable)c.textContent='';else c.value='';
+ c.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
+}
+function testSend(){
+ const c=get('draft');
+ if(!(c.isContentEditable?c.textContent:c.value).trim())return;
+ get('count').textContent=(++window.sent)+' actions';
+ clearTest();
+}
+get('reset').addEventListener('click',clearTest);
+document.addEventListener('click',e=>{if(e.target.closest('#send'))testSend()});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.closest('mws-message-compose'))testSend()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='draft'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
+  e.preventDefault();testSend();
+ }
+});
+</script></body></html>

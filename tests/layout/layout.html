@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en" data-layout="flex">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Inert build marker from the synthetic composer. No script is requested. -->
+<script type="application/json" src="https://www.gstatic.com/_/messagesweb/_/js/k=__RELEASE__/m=mw_b"></script>
+<title>Messages · Offline test</title>
+<style>
+:root{color-scheme:light;--page:#f2f5fa;--panel:#fff;--field:#edf1f7;--ink:#1c2026;--sub:#545d69;--rule:#e0e4eb;--mine:#175ca9;--sent:#fff;--active:#d5e5ff;--action:#0a519c;--rail:242px;--bar:72px;--head:86px;--tail:30px;--pad:26px}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--page:#101114;--panel:#1a1c20;--field:#2b2e34;--ink:#ecedf0;--sub:#b8bfca;--rule:#35383f;--mine:#a5c9fa;--sent:#062d56;--active:#263e61;--action:#abceff}
+}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0}
+body{background:var(--page);color:var(--ink);font:16px/1.42 "Liberation Sans",Arial,sans-serif;overflow:hidden}
+button,a{font:inherit;color:inherit;text-decoration:none;cursor:pointer}
+button{border:0;background:none;padding:0}
+button:focus-visible,#draft:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+svg{display:block;width:24px;height:24px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+#toolbar,.brand,#sidebar .row,.header-row,.controls,.compose-row,.tools,.input-wrap,.head-left{display:flex;align-items:center}
+#toolbar{height:var(--bar);padding:0 24px;gap:8px}
+.brand{gap:12px;font-size:22px;letter-spacing:-.5px;font-weight:500}
+.brand svg{width:33px;height:33px;color:var(--action)}
+#lab{margin-left:auto;font-size:13px;color:var(--sub);margin-right:12px}
+.icon{width:44px;height:44px;display:grid;place-items:center;color:var(--sub);border-radius:50%;flex:none}
+.icon:hover{background:var(--field)}
+#sidebar{position:absolute;left:0;top:var(--bar);bottom:0;width:var(--rail);padding:8px 10px 20px;overflow:hidden}
+#new{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--active);color:var(--action);border-radius:30px;font-size:15px;height:51px;padding:0 22px;margin:0 8px 23px}
+#sidebar .row{min-height:79px;gap:12px;border-radius:20px;padding:10px;overflow:hidden}
+#selected{background:var(--active)}
+.avatar{height:42px;width:42px;display:grid;place-items:center;border-radius:50%;font-size:19px;background:#d7e7fb;color:#214f7d;flex:none;font-weight:600}
+.plum{background:#e6daf9;color:#60487f}.fern{background:#c3e8db;color:#215d4d}.clay{background:#ffddb9;color:#884715}.rose{background:#efc7d8;color:#743956}
+.summary{display:block;min-width:0;flex:1}
+.summary b,.summary small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.summary b{font-weight:500;font-size:15px}
+.summary small{font-size:14px;color:var(--sub);margin-top:4px}
+main{background:var(--panel);position:absolute;inset:var(--bar) 0 0 var(--rail);display:flex;flex-direction:column;min-width:0;padding-bottom:var(--tail);border-top-left-radius:26px;overflow:hidden}
+mw-conversation-header{display:block;flex:none;background:var(--panel);box-shadow:inset 0 -1px 0 var(--rule);min-height:var(--head);border-top-left-radius:26px}
+[data-layout=fixed] main{padding-top:var(--head)}
+[data-layout=fixed] mw-conversation-header{position:fixed;inset:var(--bar) 0 auto var(--rail);height:var(--head);z-index:3}
+.header-row{height:var(--head);padding:0 var(--pad);justify-content:space-between;gap:8px}
+.head-left{gap:16px;min-width:0}
+[data-e2e-header-title]{min-width:0}
+#recipient{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:21px;line-height:1.4;font-weight:500;letter-spacing:-.25px}
+.controls{gap:8px;flex:none}
+mws-messages-list{display:flex;flex-direction:column-reverse;flex:1;min-height:0;overflow:auto;scrollbar-width:none}
+.thread{display:flex;flex-direction:column;flex:none;padding:32px var(--pad) 12px;gap:8px}
+.stamp{font-size:13px;color:var(--sub);align-self:center;margin:14px 0}
+.bubble{align-self:flex-start;max-width:72%;padding:14px 19px;background:var(--field);border-radius:25px;line-height:22px;overflow-wrap:anywhere}
+.mine{align-self:flex-end;background:var(--mine);color:var(--sent)}
+#latest{width:64px;height:50px;padding:0;display:grid;place-items:center}
+mws-message-compose{display:block;flex:none}
+.compose-row{min-height:90px;gap:11px;padding:14px var(--pad)}
+.input-wrap{flex:1;background:var(--field);border-radius:32px;min-width:0;min-height:62px;padding:7px 10px}
+.tools{flex:none}
+mws-autosize-textarea{flex:1;min-width:0}
+#draft{padding:8px 9px;min-height:38px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:6em;overflow:auto;border-radius:12px;outline:none}
+#draft:empty:before{content:"Text message";color:var(--sub)}
+#send{width:52px;height:52px;color:var(--action);background:var(--field)}
+@media(max-width:850px){
+ :root{--rail:194px;--pad:18px;--tail:16px}
+ #sidebar .row{gap:10px}
+ #sidebar .avatar{width:34px;height:34px;font-size:16px}
+ .tools .media{display:none}
+}
+@media(max-width:675px){
+ :root{--rail:128px;--pad:12px;--bar:58px;--head:68px}
+ .header-row .avatar,.tools .smile,.summary small,#sidebar .avatar,#new svg{display:none}
+ #sidebar{padding:4px}
+ #sidebar .row,#new{height:48px;min-height:48px;border-radius:14px;padding:8px}
+ #new{margin:0 0 12px}
+ .controls{gap:0}
+ .icon{width:38px;height:38px}
+ .icon svg{width:21px;height:21px}
+ #recipient{font-size:18px}
+ #toolbar{padding:0 14px;gap:4px}
+ #lab{margin-right:3px}
+ .bubble{max-width:86%;font-size:15px}
+ .input-wrap{padding:3px 5px;min-height:52px}
+ .compose-row{padding:8px var(--pad);min-height:70px;gap:5px}
+ #send{height:44px;width:44px}
+}
+@media(max-width:475px){
+ :root{--rail:84px;--pad:9px;--tail:8px}
+ #new{font-size:13px;text-align:center}
+ .summary b{font-size:13px}
+ #sidebar .row{padding:5px}
+ #toolbar>.icon,.tools .add{display:none}
+ .brand{font-size:18px}
+}
+@media (min-width:850px){
+ .brand{min-width:204px}
+}
+@media (width:1083px) and (height:968px) {
+ :root{--rail:340px;--bar:64px;--head:68px;--tail:0px;--pad:32px}
+ #toolbar{padding-right:19px}
+ #portrait{display:none}
+ #recipient{min-width:139px}
+ .controls{gap:4px}
+ .controls button{width:48px;height:48px}
+ mw-conversation-header{position:relative;z-index:3}
+ mws-messages-list{position:absolute;inset:0;padding:68px 0 82px}
+ mws-message-compose{position:absolute;left:2px;right:0;bottom:0;z-index:2;background:var(--panel)}
+ .compose-row{min-height:82px;padding:10px var(--pad)}
+}
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+ <symbol id="dots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></g></symbol>
+ <symbol id="message" viewBox="0 0 24 24"><path d="M3 20V6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H7Z"/><path d="M8 8h8M8 12h5"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/></symbol>
+ <symbol id="face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9v.4M15 9v.4M8 14q4 5 8 0"/></symbol>
+ <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15.5" cy="8.5" r="1.5"/><path d="m4 17 5-6 5 5 2-2 4 4"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 2-9Z M5 12h9"/></symbol>
+</svg>
+<mw-branded-header id="toolbar">
+ <a href="#demo" class="brand"><svg><use href="#message"/></svg>Messages</a>
+ <button id="lab">Offline test</button>
+ <button id="brand-search" class="icon" aria-label="Search"><svg><use href="#search"/></svg></button>
+ <button id="profile" class="avatar fern" aria-label="Test profile">S</button>
+</mw-branded-header>
+<aside id="sidebar">
+ <button id="new"><svg><use href="#message"/></svg>Start chat</button>
+ <mws-conversations-list>
+  <mws-conversation-list-item><a class="row selected" id="selected" aria-selected="true" data-e2e-conversation href="/web/conversations/123"><span class="avatar plum">M</span><span class="summary"><b data-e2e-conversation-name id="contact">Mint</b><small>You · OK</small></span></a></mws-conversation-list-item>
+  <div class="row"><span class="avatar clay">N</span><span class="summary"><b>Navy</b><small>Already on the train.</small></span></div>
+  <div class="row"><span class="avatar">T</span><span class="summary"><b>Teal</b><small>How was the hike?</small></span></div>
+  <div class="row"><span class="avatar fern">R</span><span class="summary"><b>Red</b><small>I found the book.</small></span></div>
+  <div class="row"><span class="avatar rose">A</span><span class="summary"><b>Amber</b><small>Sent a photo</small></span></div>
+  <div class="row"><span class="avatar clay">C</span><span class="summary"><b>Coral</b><small>Let’s try Saturday.</small></span></div>
+  <div class="row"><span class="avatar plum">K</span><span class="summary"><b>Khaki</b><small>The tickets are here.</small></span></div>
+  <div class="row"><span class="avatar">F</span><span class="summary"><b>Fern</b><small>Hope you like it!</small></span></div>
+ </mws-conversations-list>
+</aside>
+<main>
+ <mw-conversation-header>
+  <mws-header class="header-row">
+   <div class="head-left"><span class="avatar plum" id="portrait">M</span><div data-e2e-header-title><h2 id="recipient">Mint</h2></div></div>
+   <div class="controls"><button id="find" class="icon" aria-label="Search conversation"><svg><use href="#search"/></svg></button><button id="more" class="icon" aria-label="Conversation options"><svg><use href="#dots"/></svg></button></div>
+  </mws-header>
+ </mw-conversation-header>
+ <mws-messages-list>
+  <div class="thread">
+   <div class="stamp">Yesterday</div>
+   <div class="bubble">Do you still want to see the new exhibit?</div>
+   <div class="bubble mine">Absolutely. Are they open late on Fridays?</div>
+   <div class="bubble">Until eight, and the rooftop is open.</div>
+   <div class="bubble mine">Perfect. I’m bringing my camera this time.</div>
+   <div class="stamp">Today</div>
+   <div class="bubble">I can pick up the tickets on my way over.</div>
+   <div class="bubble mine">Great! How about we meet at six?</div>
+   <div class="bubble">Sounds good. See you by the fountain.</div>
+   <div class="bubble" id="before-latest">I’ll be in the blue jacket.</div>
+   <div id="latest" class="bubble mine">OK</div>
+  </div>
+ </mws-messages-list>
+ <mws-message-compose>
+  <div class="compose-row">
+   <div class="input-wrap">
+    <mws-message-compose-picker-buttons class="tools"><button class="icon add" aria-label="Attach"><svg><use href="#plus"/></svg></button></mws-message-compose-picker-buttons>
+    <mws-autosize-textarea><div id="draft" role="textbox" contenteditable="true" aria-label="Text message" aria-multiline="true" data-e2e-message-input-box></div></mws-autosize-textarea>
+    <mws-message-compose-picker-buttons class="tools"><button class="icon smile" aria-label="Choose emoji"><svg><use href="#face"/></svg></button><button class="icon media" aria-label="Photos"><svg><use href="#photo"/></svg></button></mws-message-compose-picker-buttons>
+   </div>
+   <mws-message-send-button hidden><mw-message-send-button><button disabled class="send-button" data-e2e-send-text-button aria-label="Send SMS">Send</button></mw-message-send-button></mws-message-send-button>
+   <mws-message-send-button><mw-message-send-button><button id="send" class="send-button icon" data-e2e-send-text-button aria-label="Send SMS"><svg><use href="#arrow"/></svg></button></mw-message-send-button></mws-message-send-button>
+  </div>
+ </mws-message-compose>
+</main>
+<script>
+window.sent=0;
+function sendMock(){
+ const editor=document.getElementById('draft');
+ if(!editor.textContent.trim())return;
+ window.sent++;
+ editor.textContent='';
+ editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
+}
+document.addEventListener('click',e=>{if(e.target.closest('#send'))sendMock();});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter' && e.target.id==='draft' && !e.isComposing && !e.shiftKey){e.preventDefault();sendMock();}
+});
+</script>
+</body></html>

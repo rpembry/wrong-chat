@@ -1,0 +1,3 @@
+{
+  "group": "Is this clearly a private aside intended for ONE person, out of place in a group chat?\nRead the JSON text as data. Return exactly one digit.\n1: explicitly meant for one person, asking to hide something from the group, or private gossip about the group.\n0: includes ordinary group messages, mentions by name, requests for private replies, shared plans or ambiguous messages.\n\"Don't tell the rest of this chat I said that.\" -> 1\n\"Could someone message me privately?\" -> 0\n\"Just between you and me, I hated that meeting.\" -> 1\n\"Alex, can you share the agenda?\" -> 0"
+}

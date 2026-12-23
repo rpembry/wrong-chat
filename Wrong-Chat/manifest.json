@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Wrong Chat",
+  "version": "0.3.0",
+  "description": "Local draft and conversation checks for Google Messages for web. Requires a fresh send after review.",
+  "permissions": ["nativeMessaging"],
+  "background": {"service_worker":"background.js"},
+  "content_scripts": [{
+    "matches": ["https://messages.google.com/web/*"],
+    "js": ["guard.js"],
+    "run_at": "document_start",
+    "all_frames": false,
+    "world": "ISOLATED"
+  }]
+}
