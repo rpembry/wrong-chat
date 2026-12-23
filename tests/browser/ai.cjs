@@ -13,6 +13,11 @@ const normal = 'Can this stay off the record?';
 const changed = normal + ' Really?';
 const phrase = 'Bring the tent to the game tonight.';
 const group = (text=normal) => ({kind:'group',recipient:'group',text});
+const direct = text => ({kind:'direct',recipient:'direct',text});
+const photo = 'Did you see the photo Tess Rivera posted?';
+const maskedPhoto = 'Did you see the photo Alex posted?';
+const gate = 'That was Tess at the gate.';
+const maskedGate = 'That was Alex at the gate.';
 
 function plan(mode,expect=group(),delay=0,label=mode) {
   fs.writeFileSync('/tmp/qa-next',JSON.stringify({origin,mode,expect,delay,label}));
@@ -73,6 +78,17 @@ async function run({page,context,app,test,typed,pasted,held,sentOnce,review,atte
     await waitAI('idle');
     assert.equal(await count(),0);
   };
+  async function directPage(optIn = true) {
+    await page.evaluate(() => {
+      document.getElementById('contact').textContent = 'Tess Rivera';
+      document.getElementById('recipient').textContent = 'Tess Rivera';
+    });
+    assert.equal(await status(),'off','direct AI requires opt-in');
+    if (optIn) {
+      await toggle();
+      await waitAI('idle');
+    }
+  }
   async function write(text) {
     await draft().focus();
     await page.keyboard.insertText(text);
@@ -187,7 +203,7 @@ async function run({page,context,app,test,typed,pasted,held,sentOnce,review,atte
     ['pasted',normal,'paste'],['secret marker','[DEMO PASSWORD] ContactA','type'],
     ['wrong greeting','Hey ContactB, ContactA asked us to call.','type'],
     ['private aside','Just between you and me, please keep quiet.','type'],
-    ['direct conversation',phrase,'direct'],['named direct conversation','Can you believe what ContactA just sent me?','direct']
+    ['direct conversation',phrase,'direct'],['matched direct greeting','Hey ContactA, can you call me?','direct']
   ]) {
     await test(label+' excluded from native messaging',async () => {
       const initial=calls().length;
@@ -208,6 +224,74 @@ async function run({page,context,app,test,typed,pasted,held,sentOnce,review,atte
       }else{
         await attempt('Enter'); await sentOnce(); checkCalls(initial);
       }
+    });
+  }
+  await test('direct AI masks the full name and holds Enter until review and a fresh click',async () => {
+    const initial=calls().length;
+    plan('warn',direct(maskedPhoto),600);
+    await directPage(); await write(photo);
+    await waitReceived(initial,'warn'); await waitAI('checking');
+    await attempt('Enter'); await held('hold',photo);
+    await waitAI('warn'); await unchanged(photo);
+    await attempt('click'); await held('hold',photo);
+    await review(); await held('reviewed',photo);
+    await attempt('click'); await sentOnce(); checkCalls(initial,'warn');
+  });
+  await test('direct AI masks the first name and a late clear cannot replay a click',async () => {
+    const initial=calls().length;
+    plan('clear',direct(maskedGate),600);
+    await directPage(); await write(gate);
+    await waitReceived(initial,'clear'); await waitAI('checking');
+    await attempt('click'); await held('hold',gate);
+    await waitAI('clear'); await nap(180); await unchanged(gate);
+    await attempt('Enter'); await sentOnce(); checkCalls(initial,'clear');
+  });
+  await test('stale direct clear cannot authorize edited text',async () => {
+    const initial=calls().length, suffix=' Take another look.';
+    plan('clear',direct(maskedGate),650);
+    await directPage(); await write(gate); await waitReceived(initial,'clear');
+    plan('warn',direct(maskedGate+suffix),300);
+    await write(suffix);
+    await waitReceived(initial,'warn'); await waitAI('checking');
+    await attempt('Enter'); await held('hold',gate+suffix);
+    await waitAI('warn'); await attempt('click'); await held('hold',gate+suffix);
+    checkCalls(initial,'clear','warn');
+  });
+  await test('unavailable direct check requires review before a fresh attempt',async () => {
+    const initial=calls().length;
+    plan('unavailable',direct(maskedPhoto));
+    await directPage(); await write(photo);
+    await waitAI('unavailable'); checkCalls(initial,'unavailable');
+    await attempt('Enter'); await held('hold',photo);
+    await attempt('click'); await held('hold',photo);
+    await review(); await held('reviewed',photo);
+    await attempt('Enter'); await sentOnce(); checkCalls(initial,'unavailable');
+  });
+  for (const [label,text,mode] of [
+    ['no consent',photo,'off'],
+    ['greeting','Hey Tess, will you call?','pass'],
+    ['thanks','Thanks for everything, Tess!','pass'],
+    ['direct address','Tess, is that you?','pass'],
+    ['unpunctuated address','Tess is that you?','pass'],
+    ['unrelated name','That was Jon at the gate.','pass'],
+    ['paste',photo,'paste'],
+    ['secret','Did you see the photo Tess posted? [DEMO PASSWORD]','hold'],
+    ['recipient rule','tess is an idiot','hold']
+  ]) {
+    await test('direct '+label+' stays out of native messaging',async () => {
+      const initial=calls().length;
+      plan('warn',null);
+      await directPage(mode!=='off');
+      if(mode==='paste') await pasted(text); else await write(text);
+      await nap(380); checkCalls(initial); await unchanged(text);
+      if(mode==='off') assert.equal(await status(),'off');
+      if(mode==='hold'||mode==='paste') {
+        await attempt('Enter'); await held('hold',text);
+        await attempt('click'); await held('hold',text);
+      } else {
+        await attempt('Enter'); await sentOnce();
+      }
+      checkCalls(initial);
     });
   }
   for(const oldResult of ['clear','warn']) {

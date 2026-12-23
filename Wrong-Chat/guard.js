@@ -1,8 +1,11 @@
 /* Wrong Chat. Runs only in the top-level Messages document.
-   Only opt-in typed group checks leave the page, through the local native helper. */
+   Eligible model checks use the local native helper with user consent. */
 (() => {
   'use strict';
   if (window !== window.top || location.origin !== 'https://messages.google.com') return;
+  // The public build requires explicit opt-in. A personal build can use
+  // a standing local preference. The toolbar can pause it for this document.
+  const LOCAL_AI_DEFAULT=false;
   const RELEASE = 'messagesweb.mw.en.Qw4RPmFh4hQ.O';
   const ROOT = 'mws-message-compose';
   const FIELD = 'textarea[data-e2e-message-input-box],mws-autosize-textarea [contenteditable="true"][data-e2e-message-input-box][role="textbox"]';
@@ -205,7 +208,7 @@
   const why=part('why'), review=part('review'), toggle=part('toggle'), summaryButton=part('summary');
   let last=null, pasted=false, changed=false, reviewed=null, pointer=null, reason='', hard=false;
   let pendingPaste=false, generation=0, shown='', frame=0, ticket=null, keyStopped=false;
-  let enabled=false,active=null,job=null,ai='off',expectedEnable=null;
+  let enabled=LOCAL_AI_DEFAULT,active=null,job=null,ai=enabled?'idle':'off',expectedEnable=null;
   function dropJob(){
     clearTimeout(job?.timer);
     job=null;ai=enabled?'idle':'off';
@@ -299,17 +302,55 @@
     summaryButton.title=[line,details,label,'Open Wrong Chat details'].filter(Boolean).join('\n');
     summaryButton.setAttribute('aria-label',summaryButton.title);
     part('caption').textContent=line;
-    why.textContent=details || 'Text rules are on. Local AI can check short, typed group messages for a private aside. It uses only the draft on this machine. Direct messages use rules only.';
+    why.textContent=details || 'Rules check the draft and recipient. Local AI checks eligible group drafts and ambiguous mentions of the recipient in direct chats. For those mentions, it substitutes Alex for the matched name. Everything runs locally.';
     review.hidden=!canReview||size!=='wide';
     part('approve').hidden=!canReview;
     toggle.hidden=small || mode!=='ready';
     part('switch').hidden=mode!=='ready';
     for(const t of [toggle,part('switch')]){
-      t.textContent=mode==='ready'&&ai==='skipped'?'Local AI on · skipped':label;
+      t.textContent=mode==='ready'&&ai==='skipped'?'AI on · Rules only':label;
       t.setAttribute('aria-pressed',String(enabled));
-      t.title=enabled?'Disable local group checks for this tab':'Enable local AI for typed group drafts until reload';
+      t.title=enabled?'Pause local checks until reload':'Enable local checks for eligible direct and group drafts until reload';
     }
   }
+  // No sentiment filter. Look for grammatical evidence that the writer is
+  // talking about the addressee. Only ambiguous mentions go to the model.
+  function recipientReference(who, draft) {
+    const name = who.normalize('NFKC').replace(/’/g,"'").trim();
+    const parts = name.split(/\s+/);
+    const first = parts[0];
+    const word = /^[\p{L}\p{M}]+(?:['-][\p{L}\p{M}]+)*$/u;
+    if (!word.test(first) || first.length<2 || first.length>48) return null;
+    // Only validated name components may enter this expression.
+    const full = parts.length>1 && parts.length<=6 && parts.every(p=>word.test(p));
+    const pattern = full ? '(?:'+parts.join('\\s+')+'|'+first+')' : first;
+    const match = new RegExp("(?<![\\p{L}\\p{M}\\p{N}_'-])"+pattern+
+      "(?![\\p{L}\\p{M}\\p{N}_-]|'(?!s\\b|ll\\b|d\\b))",'giu');
+    const text = draft.normalize('NFKC').replace(/’/g,"'");
+    let ambiguous=false;
+    for(const m of text.matchAll(match)){
+      const after=text.slice(m.index+m[0].length,m.index+m[0].length+80);
+      const before=text.slice(Math.max(0,m.index-70),m.index);
+      if(/^\s+(?:(?:is|was)\s+(?:that|this|it)\s+(?:you|your)\b|(?:can|could|will|would|did|do|should|have|are|were)\s+(?:you|we|i)\b)/i.test(after))continue;
+      if(/^(?:'(?:s|ll|d)|\s+(?:is|was|has|had|will|would|can|could|should|might|won't|can't|isn't|wasn't|hasn't|hadn't|does|doesn't|said|says|asks|thinks|wants|needs|told|seems|looks|sounds))\b/i.test(after))
+        return {about:true};
+      if(/\b(?:tell|told|ask|asked|invite|invited|send|sent|meet|call|contact|reach|keep|put|about|with|for|from|did|does|has|is|was)\s+$/i.test(before) &&
+         !/\b(?:this|that|here|it)\s+(?:is|was)\s+$/i.test(before))return {about:true};
+      if(/^\s*[,!:]/.test(after) && !before.trim())continue;
+      if(/(?:^|\s)(?:hi|hey|hello|dear|congrats|congratulations|thanks|thank you|happy birthday|good morning|good night|see you tomorrow)[,\s!]*$/i.test(before))continue;
+      if(/,\s*$/.test(before) && /^(?:[,.!?\s]|$)/.test(after))continue;
+      if(/\b(?:your|see you)\b/i.test(before) && /^[\s.!?]*$/.test(after))continue;
+      if(/^(?:wait|okay|ok|look)\s+$/i.test(before) && /^\s+(?:what|why|how|can|did|do)\b/i.test(after))continue;
+      if(/^\s*(?:you|your|please|thanks|thank you)\b/i.test(after) && !before.trim())continue;
+      if(m.index===0 && !after.replace(/[.?!,\s]/g,''))continue;
+      ambiguous=true;
+    }
+    if(!ambiguous || text.length>320)return null;
+    // Do not attach an address book label or confuse another Alex in this draft.
+    if(first.toLowerCase()!=='alex' && /\bAlex\b/i.test(text))return null;
+    return {about:false,masked:text.replace(match,'Alex')};
+  }
+
   function classify(s) {
     const t=s.text.normalize('NFKC').trim();
     hard=false;
@@ -320,6 +361,7 @@
       hard=true;
       return 'This looks like a secret. Remove it before sending.';
     }
+    if(!s.group)s.reference=recipientReference(s.who,t);
     const intro=t.match(/^(?:hello|hi|hey|dear|happy birthday|good (?:morning|afternoon|evening))[,!: ]+@?([\p{L}][\p{L}’\x27-]*)\b/iu)
              || t.match(/^([A-Z][a-z]+),\s/);
     const first=s.who.toLowerCase().split(/[\s,]+/)[0];
@@ -328,6 +370,7 @@
     if(pasted)warning.push('Check what you pasted or restored.');
     if(intro && intro[1].toLowerCase()!==first && !/^(?:all|everyone|folks|team|there|okay|yes|no|thanks|well|please|sure)$/i.test(intro[1]))
         warning.push('The greeting may be for someone else.');
+    if(s.reference?.about)warning.push("You may be talking about the person you're sending this to.");
     if (s.group && /\b(?:between you and me|for your eyes only|keep this to yourself|in confidence)\b/i.test(t))
         warning.push('This sounds private, and the chat is a group.');
     if (t.length>=12 && !/\s/.test(t) && /[A-Z]/.test(t) && /[a-z]/.test(t) && /\d/.test(t) && /[^\w]/.test(t) && !/^https?:/i.test(t))
@@ -336,24 +379,24 @@
   }
   // A completed answer belongs to this exact draft, destination and edit generation.
   // Completion only updates a notice. It can never dispatch or replay an input event.
-  function query(text){
+  function query(kind,text){
     return new Promise(resolve=>{
       const limit=setTimeout(()=>resolve('unavailable'),4200);
       try{
-        chrome.runtime.sendMessage({kind:'group',recipient:'group',text},response=>{
+        chrome.runtime.sendMessage({kind,recipient:kind,text},response=>{
           clearTimeout(limit);
           resolve(!chrome.runtime.lastError && ['warn','clear'].includes(response?.verdict)?response.verdict:'unavailable');
         });
       } catch {clearTimeout(limit);resolve('unavailable');}
     });
   }
-  async function checkGroup(token){
+  async function checkDraft(token){
     try{
       if(active)await active;
       if(job!==token)return;
       const current=sync();
       if(job!==token || token.epoch!==generation || !same(current,token.s) || current.stop || document.hidden)return;
-      active=query(current.text);
+      active=query(current.group?'group':'direct',token.text);
       const result=await active;
       active=null;
       if(job!==token || token.epoch!==generation)return;
@@ -370,28 +413,30 @@
     return !t.split(/\s+/).some(w=>w.length>=8 && /\p{N}/u.test(w) && /\p{L}/u.test(w));
   }
   function evaluateDraft(s) {
-    if(!enabled || !s.text.trim() || reason || !s.group || !eligible(s.text) || document.hidden){
+    const text=s.group?s.text:s.reference?.masked;
+    if(!enabled || !text || reason || !eligible(s.text) || (!s.group && !eligible(text)) || document.hidden){
       dropJob();
       if(enabled && s.text.trim())ai='skipped';
       return;
     }
     if(!job || job.epoch!==generation || !same(s,job.s)){
       dropJob();
-      const token={epoch:generation,s,result:'checking'};
+      const token={epoch:generation,s,text,result:'checking'};
       job=token;
-      token.timer=setTimeout(()=>checkGroup(token),140);
+      token.timer=setTimeout(()=>checkDraft(token),140);
     }
     ai=job.result;
-    if(ai==='warn')reason='Local AI flagged a possible private aside in this group.';
-    if(ai==='checking')reason='The group check is running. Send again when clear. Nothing sends automatically.';
-    if(ai==='unavailable')reason='The group check did not finish. Check this audience yourself.';
+    if(ai==='warn')reason=s.group?'Local AI flagged a possible private aside in this group.':
+      'Local AI thinks you might be talking about the recipient. Check who will read this.';
+    if(ai==='checking')reason='The local check is running. Send again when clear. Nothing sends automatically.';
+    if(ai==='unavailable')reason='The local check did not finish. Check this audience yourself.';
   }
   function sync(edited=null) {
     inspectRecords(observer.takeRecords());
     const s=inspect();
     if(s.off) {
       if(last)revoke();
-      last=null; pasted=pendingPaste=enabled=false;dropJob();if(panel.open)panel.close(); host.remove();ticket=null;return s;
+      last=null; pasted=pendingPaste=false;dropJob();if(panel.open)panel.close(); host.remove();ticket=null;return s;
     }
     if(s.stop) {
       if(last?.text.trim())revoke();
@@ -400,7 +445,7 @@
       return s;
     }
     if(last && !identity(last,s))revoke();
-    if(edited===s.field && identity(last,s) && !last.text.trim() && s.text.trim() && last.blocked && s.blocked){
+    if(edited===s.field && identity(last,s) && !last.text.trim() && s.text.trim() && s.blocked){
       expectedEnable={button:s.send,attributes:new Set(['disabled','aria-disabled'].filter(a=>s.send.hasAttribute(a)))};
     }
     if(!s.text.trim()||!s.blocked)expectedEnable=null;
@@ -427,8 +472,10 @@
     evaluateDraft(s);
     if(reason && !isReviewed){
       ticket={epoch:generation,snapshot:s};
-      const heading=hard?'Remove the secret':ai==='checking'?'Checking group…':ai==='warn'?'Private message in a group?':
-        ai==='unavailable'?'AI unavailable · Check group':pasted?'Check pasted text':changed?'Check conversation':
+      const heading=hard?'Remove the secret':ai==='checking'?'Checking draft…':
+        (s.reference?.about || (ai==='warn' && !s.group))?'Talking about the recipient?':
+        ai==='warn'?'Private message in a group?':
+        ai==='unavailable'?'AI unavailable · Check recipient':pasted?'Check pasted text':changed?'Check conversation':
         reason.startsWith('The greeting')?'Check greeting':'Check before sending';
       updatePanel('hold',heading,reason+(hard?'':' Recipient · '+s.who),!hard && ai!=='checking');
       return {...s,hold:true};
@@ -562,7 +609,7 @@
   }
   function leave(){revoke();pointer=null;refresh();}
   window.addEventListener('blur',leave);
-  window.addEventListener('pagehide',()=>{leave();enabled=false;dropJob();last=null;ticket=null;why.textContent='';shown='';});
+  window.addEventListener('pagehide',()=>{leave();dropJob();last=null;ticket=null;why.textContent='';shown='';});
   window.addEventListener('pageshow',refresh);
   window.addEventListener('resize',refresh);
   window.visualViewport?.addEventListener('resize',refresh);

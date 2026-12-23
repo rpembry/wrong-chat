@@ -148,7 +148,8 @@ chrome.runtime.onMessage.addListener((job, sender, reply)=>{
   }
   if(busy ||
      !job || Object.keys(job).sort().join(',')!=='kind,recipient,text' ||
-     job.kind!=='group' || job.recipient!=='group' || typeof job.text!=='string' ||
+     !['direct','group'].includes(job.kind) || job.recipient!==job.kind || typeof job.text!=='string' ||
+     (job.kind==='direct' && !/\bAlex\b/.test(job.text)) ||
      !job.text.trim() || job.text.length>320 ||
      /\b(?:password|passphrase|passcode|api[ _-]?key|access[ _-]?token|secret|otp)\s*[:=]\s*\S|\b(?:sk-|ghp_|AKIA)[A-Za-z0-9_-]{12,}|\[DEMO PASSWORD\]/i.test(job.text.normalize('NFKC'))){
     unavailable();return false;

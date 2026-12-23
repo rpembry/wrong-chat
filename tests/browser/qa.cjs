@@ -141,6 +141,21 @@ async function run() {
   if (failed.length || extraRequests.length || pageErrors.length) process.exitCode=1;
 }
 async function defaults() {
+    await test('second draft starts before a cleared composer repaints', async () => {
+      await typed('first');
+      // The previous send clears its editor and disables Send while a new key arrives.
+      await draft().evaluate(field => {
+        const send = document.getElementById('send');
+        field.addEventListener('beforeinput', () => {
+          clearTest();
+          send.disabled = true;
+        }, {once:true});
+        field.addEventListener('input', e => { if(e.isTrusted) send.disabled=false; });
+      });
+      await page.keyboard.type('second');
+      assert.equal(await textValue(), 'second');
+      await attempt('Enter'); await sentOnce();
+    });
     for(const attribute of ['disabled','aria-disabled','disabled aria-disabled']){
       await test('first trusted key enables Send via '+attribute, async () => {
         await page.evaluate(attr => {
@@ -241,8 +256,63 @@ async function defaults() {
       await attempt('click'); await held('hold',marker);
       await draft().fill(''); await typed(); await attempt('Enter'); await sentOnce();
     });
-    await test('third-person mention passes', async () => {
+    await test('mention of another person passes', async () => {
       await typed('I asked ContactB to bring a chair.'); await attempt('click'); await sentOnce();
+    });
+    async function recipientDraft(text, group = false) {
+      await page.evaluate(isGroup => {
+        document.getElementById('contact').textContent = 'TESS RIVERA';
+        document.getElementById('recipient').textContent = 'TESS RIVERA';
+        if (isGroup) document.getElementById('selected').append(document.createElement('mws-group-avatar'));
+      }, group);
+      await typed(text);
+    }
+    for (const text of [
+      'tess is an idiot.',
+      'Tess will be here soon.',
+      'Tess Rivera was just here.',
+      'I think Tess is running late.',
+      'Tess’s an excellent cook.'
+    ]) {
+      for (const method of ['Enter', 'click']) {
+        await test('third-person recipient / ' + method + ' / ' + text, async () => {
+          await recipientDraft(text);
+          await attempt(method); await held('hold', text);
+        });
+      }
+    }
+    await test('recipient warning needs review and a fresh click', async () => {
+      const text = 'tess is an idiot.';
+      await recipientDraft(text);
+      await held('hold', text);
+      await attempt('Enter'); await held('hold', text);
+      await attempt('click'); await held('hold', text);
+      await review(); await held('reviewed', text);
+      await attempt('click'); await sentOnce();
+    });
+    await test('editing a reviewed recipient remark requires review again', async () => {
+      const text = 'Tess was here';
+      await recipientDraft(text); await review();
+      await draft().press('End');
+      await page.keyboard.type(' yesterday.');
+      await attempt('Enter'); await held('hold', text + ' yesterday.');
+    });
+    for (const text of [
+      'Tess, is that you?',
+      'Tess is that you?',
+      'Tess will you call?',
+      'Congratulations Tess!!',
+      'Tessa is a genius.',
+      'Jon is an idiot.'
+    ]) {
+      await test('direct address or unrelated name passes / ' + text, async () => {
+        await recipientDraft(text);
+        await attempt('Enter'); await sentOnce();
+      });
+    }
+    await test('group title is not a direct recipient', async () => {
+      await recipientDraft('Tess will be here soon.', true);
+      await attempt('click'); await sentOnce();
     });
     await test('matched greeting passes', async () => {
       await typed('Hey ContactA, are we still on?'); await attempt('Enter'); await sentOnce();

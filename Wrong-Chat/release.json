@@ -1,8 +1,8 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "files": {
-    "manifest.json": "d27b8947154f55a0f09106b84e291c9e61ceeccc77aaa3146ebc57e8ec30bb1a",
-    "guard.js": "a3d8620af74491271dfaa59b429bbb466ba06b386a60c90d70af42e6d479424a",
-    "background.js": "4591ad9026b3e0fb06dcf7881da62dd713080b997b18ac95c3734fcc6ae73398"
+    "manifest.json": "0a51a714eb0204319317443548d9a3fe594d40c164ddf1b85367ab941b45510a",
+    "guard.js": "e842e2418851e31638180e72811ec7627f97e6a8fcbc3dd7fb4a8cc824023ecc",
+    "background.js": "229a8c767db0aa19881f5855b273fe9fd4a6fdb8aa3d0a207e3d290836882a84"
   }
 }

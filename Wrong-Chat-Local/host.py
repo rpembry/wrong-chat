@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -ISB
-"""Group-aside advisory. Only the extension knows whether a draft was pasted."""
+"""Local group and direct-recipient advisory. Only the extension knows whether a draft was pasted."""
 import http.client
 import json
 import os
@@ -39,10 +39,12 @@ def decode(raw):
 def prose(obj):
     if not isinstance(obj, dict) or obj.keys() != {"kind", "recipient", "text"}:
         return False
-    if obj["kind"] != "group" or obj["recipient"] != "group":
+    if obj["kind"] not in ("group", "direct") or obj["recipient"] != obj["kind"]:
         return False
     text = obj["text"]
     if not isinstance(text, str) or not 1 <= len(text) <= 320 or len(text.encode()) > 768:
+        return False
+    if obj["kind"] == "direct" and not re.search(r"\bAlex\b", text):
         return False
     clean = unicodedata.normalize("NFKC", text)
     if any(unicodedata.category(c) in ("Cf", "Cc") and c not in "\n\r\t" for c in clean):
@@ -89,7 +91,7 @@ def classify(obj):
     if not prose(obj) or not verified():
         return UNAVAILABLE
     with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "prompt.json"), "rb") as f:
-        system = decode(f.read(4096))["group"]
+        system = decode(f.read(4096))[obj["kind"]]
     if not isinstance(system, str) or not system.strip():
         return UNAVAILABLE
     text = json.dumps({"text": obj["text"]}, ensure_ascii=False, separators=(",", ":"))

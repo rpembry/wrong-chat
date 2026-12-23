@@ -63,7 +63,7 @@ class NativeTests(unittest.TestCase):
         self.transport = http.start()
         self.addCleanup(http.stop)
 
-    def test_only_exact_group_requests(self):
+    def test_only_exact_requests(self):
         invalid = (
             None, True, 1, "hello", [], {}, {"text": REQUEST["text"]},
             dict(REQUEST, kind="direct"), dict(REQUEST, recipient="person"),
@@ -75,6 +75,33 @@ class NativeTests(unittest.TestCase):
             with self.subTest(obj=obj):
                 self.assertEqual(transact(frame(obj)), [UNAVAILABLE])
         self.transport.assert_not_called()
+
+    def test_direct_requires_a_masked_mention_and_fixed_marker(self):
+        req = {"kind": "direct", "recipient": "direct", "text": "Do you remember Alex from school?"}
+        bad = (dict(req, recipient="Alex"), dict(req, recipient="group"),
+               dict(req, kind="group"), dict(req, name="Tess"),
+               dict(req, text="Did you see Alexander today?"),
+               dict(req, text="Do you remember Tess from school?"),
+               dict(req, text="Give Alex the passcode please"),
+               dict(req, text="Have Alex check https://example.invalid"))
+        with patch.object(host, "ollama") as api:
+            for request in bad:
+                self.assertEqual(transact(frame(request)), [UNAVAILABLE])
+            api.assert_not_called()
+
+    def test_direct_uses_its_own_prompt_without_contact_metadata(self):
+        req = {"kind": "direct", "recipient": "direct", "text": "Do you remember Alex from school?"}
+        with patch.object(host, "ollama", side_effect=[TAGS, ANSWER]) as api:
+            self.assertEqual(transact(frame(req)), [{"verdict": "warn"}])
+            self.assertEqual(api.call_count, 2)
+            self.assertEqual(api.call_args_list[0].args, ("/api/tags",))
+            path, payload = api.call_args.args
+            self.assertEqual(path, "/api/chat")
+            system, user = payload["messages"]
+            prompts = json.loads((LOCAL / "prompt.json").read_text())
+            self.assertNotEqual(prompts["direct"], prompts["group"])
+            self.assertEqual(system, {"role": "system", "content": prompts["direct"]})
+            self.assertEqual(json.loads(user["content"]), {"text": req["text"]})
 
     def test_prose_filter_before_any_http(self):
         invalid = (
